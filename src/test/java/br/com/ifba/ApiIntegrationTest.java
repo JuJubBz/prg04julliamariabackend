@@ -18,9 +18,11 @@ class ApiIntegrationTest {
     @Autowired ObjectMapper json;
     String email, token;
     long itemId;
+    String itemName;
 
     @BeforeEach void preparar() throws Exception {
         email="aluno-"+UUID.randomUUID()+"@exemplo.com";
+        itemName="Disco de Teste "+UUID.randomUUID();
         mvc.perform(post("/api/auth/cadastro").contentType(MediaType.APPLICATION_JSON).content("""
                 {"nome":"Pessoa Teste","email":"%s","senha":"senha-segura-123"}
                 """.formatted(email))).andExpect(status().isCreated()).andExpect(jsonPath("$.senha").doesNotExist());
@@ -29,8 +31,8 @@ class ApiIntegrationTest {
                 """.formatted(email))).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         token=json.readTree(tokenResponse).get("token").asText();
         String itemResponse=mvc.perform(post("/api/itens").header("Authorization","Bearer "+token).contentType(MediaType.APPLICATION_JSON).content("""
-                {"tipo":"ALBUM","nome":"Disco de Teste","artista":"Artista"}
-                """)).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+                {"tipo":"ALBUM","nome":"%s","artista":"Artista"}
+                """.formatted(itemName))).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         itemId=json.readTree(itemResponse).get("id").asLong();
     }
 
@@ -43,8 +45,8 @@ class ApiIntegrationTest {
     }
 
     @Test void pesquisaCatalogoPorCategoriaETexto() throws Exception {
-        mvc.perform(get("/api/itens").param("tipo","ALBUM").param("q","Disco"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$[0].nome").value("Disco de Teste"));
+        mvc.perform(get("/api/itens").param("tipo","ALBUM").param("q",itemName))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].nome").value(itemName));
         mvc.perform(get("/api/bandas")).andExpect(status().isOk());
         mvc.perform(get("/api/artistas")).andExpect(status().isOk());
         mvc.perform(get("/api/albuns")).andExpect(status().isOk());

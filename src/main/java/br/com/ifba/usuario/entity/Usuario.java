@@ -26,4 +26,9 @@ public class Usuario {
     public String getEmail() { return email; }
     public String getSenhaHash() { return senhaHash; }
     public Instant getCriadoEm() { return criadoEm; }
+    public void atualizarDados(String nome, String email, String senhaHash) {
+        this.nome = nome;
+        this.email = email;
+        this.senhaHash = senhaHash;
+    }
 }

@@ -5,7 +5,7 @@ import org.springframework.http.ResponseEntity;
 
 /** Contrato HTTP do recurso de álbuns. */
 public interface AlbumIController {
-    ResponseEntity<?> findAll();
+    ResponseEntity<?> findAll(String q);
     ResponseEntity<?> save(Album album);
     ResponseEntity<?> update(Long id, Album album);
     ResponseEntity<?> delete(Long id);

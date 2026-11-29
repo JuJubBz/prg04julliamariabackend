@@ -18,13 +18,17 @@ public class AlbumService implements AlbumIService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<Album> findAll() {
-        return albumRepository.findAll();
+    public List<Album> findAll(String q) {
+        return albumRepository.findByNomeContainingIgnoreCase(q == null ? "" : q.trim());
     }
 
     @Override
     public Album save(Album album) {
         validar(album);
+        album.setNome(album.getNome().trim());
+        if (albumRepository.existsByNomeIgnoreCase(album.getNome())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Já existe um álbum com esse nome.");
+        }
         return albumRepository.save(album);
     }
 
@@ -35,7 +39,11 @@ public class AlbumService implements AlbumIService {
         }
         Album existente = findById(id);
         validar(album);
-        existente.atualizarDados(album.getNome().trim(), album.getArtista(), album.getDescricao());
+        String nome = album.getNome().trim();
+        if (albumRepository.existsByNomeIgnoreCaseAndIdNot(nome, id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Já existe um álbum com esse nome.");
+        }
+        existente.atualizarDados(nome, album.getArtista(), album.getDescricao());
         return albumRepository.save(existente);
     }
 
@@ -66,6 +74,11 @@ public class AlbumService implements AlbumIService {
     private void validar(Album album) {
         if (album == null || album.getNome() == null || album.getNome().isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "O nome do álbum é obrigatório.");
+        }
+        if (album.getNome().length() > 180
+                || (album.getArtista() != null && album.getArtista().length() > 180)
+                || (album.getDescricao() != null && album.getDescricao().length() > 1000)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Os dados do álbum excedem o tamanho permitido.");
         }
     }
 }

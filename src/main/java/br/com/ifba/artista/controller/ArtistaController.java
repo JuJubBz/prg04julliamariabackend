@@ -3,12 +3,21 @@ package br.com.ifba.artista.controller;
 import br.com.ifba.artista.entity.Artista;
 import br.com.ifba.artista.service.ArtistaIService;
 import br.com.ifba.catalogo.dto.ItemDtos.Resposta;
+import jakarta.validation.Valid;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 /** Endpoints REST para artistas. */
 @RestController
@@ -17,40 +26,69 @@ import org.springframework.web.bind.annotation.*;
 public class ArtistaController implements ArtistaIController {
     private final ArtistaIService artistaService;
 
-    /** Lista ou filtra artistas.
-     * @return artistas e HTTP 200
+    /**
+     * Lista artistas e aplica o filtro opcional por nome.
+     * @param q trecho opcional do nome
+     * @return artistas encontrados e HTTP 200
      */
-    @Override @GetMapping(path = {"", "/findall"}, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> findAll(@RequestParam(required=false) String q) {
-        List<Resposta> resposta=artistaService.findAll(q).stream().map(Resposta::de).toList();
+    @Override
+    @GetMapping(path = {"", "/findall"}, produces = MediaType.APPLICATION_JSON_VALUE)
+    public
+    ResponseEntity<?> findAll(@RequestParam(name = "q", required = false) String q) {
+        List<Resposta> resposta = artistaService.findAll(q).stream().map(Resposta::de).toList();
         return ResponseEntity.status(HttpStatus.OK).body(resposta);
     }
-    /** Cadastra um artista.
+    /**
+     * Cadastra um artista.
+     * @param artista dados do artista
      * @return artista criado e HTTP 201
      */
-    @Override @PostMapping(path = {"", "/save"}, consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> save(@RequestBody Artista artista) { return ResponseEntity.status(HttpStatus.CREATED).body(Resposta.de(artistaService.save(artista))); }
-    /** Atualiza artista.
+    @Override
+    @PostMapping(path = "/save", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> save(@Valid @RequestBody Artista artista) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(Resposta.de(artistaService.save(artista)));
+    }
+    /**
+     * Atualiza um artista existente.
+     * @param id identificador do artista
+     * @param artista novos dados do artista
      * @return artista atualizado e HTTP 200
      */
-    @Override @PutMapping(path = {"/update/{id}", "/{id}"}, consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> update(@PathVariable Long id, @RequestBody Artista artista) { return ResponseEntity.status(HttpStatus.OK).body(Resposta.de(artistaService.update(id, artista))); }
-    /** Exclui artista.
+    @Override
+    @PutMapping(path = "/update/{id}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> update(@PathVariable("id") Long id, @Valid @RequestBody Artista artista) {
+        return ResponseEntity.status(HttpStatus.OK).body(Resposta.de(artistaService.update(id, artista)));
+    }
+    /**
+     * Exclui um artista.
+     * @param id identificador do artista
      * @return resposta sem conteúdo e HTTP 204
      */
-    @Override @DeleteMapping(path = {"/delete/{id}", "/{id}"})
-    public ResponseEntity<?> delete(@PathVariable Long id) { artistaService.delete(id); return ResponseEntity.status(HttpStatus.NO_CONTENT).build(); }
-    /** Busca artista por identificador.
+    @Override
+    @DeleteMapping(path = "/delete/{id}")
+    public ResponseEntity<?> delete(@PathVariable("id") Long id) {
+        artistaService.delete(id);
+        return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
+    }
+    /**
+     * Busca artista por identificador.
+     * @param id identificador do artista
      * @return artista encontrado e HTTP 200
      */
-    @Override @GetMapping(path = {"/findbyid/{id}", "/{id}"}, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> findById(@PathVariable Long id) { return ResponseEntity.status(HttpStatus.OK).body(Resposta.de(artistaService.findById(id))); }
-    /** Pesquisa artista pelo nome.
+    @Override
+    @GetMapping(path = "/findbyid/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> findById(@PathVariable("id") Long id) {
+        return ResponseEntity.status(HttpStatus.OK).body(Resposta.de(artistaService.findById(id)));
+    }
+    /**
+     * Pesquisa artistas pelo nome.
+     * @param nome trecho do nome a pesquisar
      * @return artistas correspondentes e HTTP 200
      */
-    @Override @GetMapping(path = "/findbyname/{nome}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> findByNome(@PathVariable String nome) {
-        List<Resposta> resposta=artistaService.findByNome(nome).stream().map(Resposta::de).toList();
+    @Override
+    @GetMapping(path = "/findbyname/{nome}", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> findByNome(@PathVariable("nome") String nome) {
+        List<Resposta> resposta = artistaService.findByNome(nome).stream().map(Resposta::de).toList();
         return ResponseEntity.status(HttpStatus.OK).body(resposta);
     }
 }

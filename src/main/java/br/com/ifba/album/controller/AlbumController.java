@@ -3,6 +3,7 @@ package br.com.ifba.album.controller;
 import br.com.ifba.album.entity.Album;
 import br.com.ifba.album.service.AlbumIService;
 import br.com.ifba.catalogo.dto.ItemDtos.Resposta;
+import jakarta.validation.Valid;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -15,11 +16,12 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /** Endpoints REST para consultar e administrar álbuns. */
 @RestController
-@RequestMapping(path = {"/albums", "/api/albuns"})
+@RequestMapping(path = {"/albuns", "/api/albuns", "/albums"})
 @RequiredArgsConstructor
 public class AlbumController implements AlbumIController {
     private final AlbumIService albumService;
@@ -29,8 +31,8 @@ public class AlbumController implements AlbumIController {
      */
     @Override
     @GetMapping(path = {"", "/findall"}, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> findAll() {
-        List<Resposta> resposta = albumService.findAll().stream().map(Resposta::de).toList();
+    public ResponseEntity<?> findAll(@RequestParam(name = "q", required = false) String q) {
+        List<Resposta> resposta = albumService.findAll(q).stream().map(Resposta::de).toList();
         return ResponseEntity.status(HttpStatus.OK).body(resposta);
     }
 
@@ -40,7 +42,7 @@ public class AlbumController implements AlbumIController {
      */
     @Override
     @PostMapping(path = "/save", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> save(@RequestBody Album album) {
+    public ResponseEntity<?> save(@Valid @RequestBody Album album) {
         return ResponseEntity.status(HttpStatus.CREATED).body(Resposta.de(albumService.save(album)));
     }
 
@@ -51,7 +53,7 @@ public class AlbumController implements AlbumIController {
      */
     @Override
     @PutMapping(path = "/update/{id}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> update(@PathVariable Long id, @RequestBody Album album) {
+    public ResponseEntity<?> update(@PathVariable("id") Long id, @Valid @RequestBody Album album) {
         return ResponseEntity.status(HttpStatus.OK).body(Resposta.de(albumService.update(id, album)));
     }
 
@@ -61,7 +63,7 @@ public class AlbumController implements AlbumIController {
      */
     @Override
     @DeleteMapping(path = "/delete/{id}")
-    public ResponseEntity<?> delete(@PathVariable Long id) {
+    public ResponseEntity<?> delete(@PathVariable("id") Long id) {
         albumService.delete(id);
         return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
     }
@@ -72,7 +74,7 @@ public class AlbumController implements AlbumIController {
      */
     @Override
     @GetMapping(path = "/findbyid/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> findById(@PathVariable Long id) {
+    public ResponseEntity<?> findById(@PathVariable("id") Long id) {
         return ResponseEntity.status(HttpStatus.OK).body(Resposta.de(albumService.findById(id)));
     }
 
@@ -82,7 +84,7 @@ public class AlbumController implements AlbumIController {
      */
     @Override
     @GetMapping(path = "/findbyname/{nome}", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> findByNome(@PathVariable String nome) {
+    public ResponseEntity<?> findByNome(@PathVariable("nome") String nome) {
         List<Resposta> resposta = albumService.findByNome(nome).stream().map(Resposta::de).toList();
         return ResponseEntity.status(HttpStatus.OK).body(resposta);
     }

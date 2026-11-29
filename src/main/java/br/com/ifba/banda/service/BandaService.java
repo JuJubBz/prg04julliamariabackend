@@ -13,10 +13,23 @@ import org.springframework.web.server.ResponseStatusException;
 public class BandaService implements BandaIService {
     private final BandaRepository repository;
     @Override @Transactional(readOnly=true) public List<Banda> findAll(String q) { return repository.findByNomeContainingIgnoreCase(q == null ? "" : q.trim()); }
-    @Override public Banda save(Banda banda) { validar(banda); return repository.save(banda); }
+    @Override public Banda save(Banda banda) {
+        validar(banda);
+        banda.setNome(banda.getNome().trim());
+        if (repository.existsByNomeIgnoreCase(banda.getNome())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Já existe uma banda com esse nome.");
+        }
+        return repository.save(banda);
+    }
     @Override public Banda update(Long id, Banda banda) {
-        validar(banda); Banda atual=findById(id);
-        atual.atualizarDados(banda.getNome().trim(), null, banda.getDescricao()); return repository.save(atual);
+        validar(banda);
+        Banda atual = findById(id);
+        String nome = banda.getNome().trim();
+        if (repository.existsByNomeIgnoreCaseAndIdNot(nome, id)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Já existe uma banda com esse nome.");
+        }
+        atual.atualizarDados(nome, null, banda.getDescricao());
+        return repository.save(atual);
     }
     @Override public void delete(Long id) { repository.delete(findById(id)); }
     @Override @Transactional(readOnly=true) public Banda findById(Long id) {
@@ -28,6 +41,9 @@ public class BandaService implements BandaIService {
     }
     private void validar(Banda banda) {
         if (banda == null || banda.getNome() == null || banda.getNome().isBlank()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "O nome da banda é obrigatório.");
+        if (banda.getNome().length() > 180 || (banda.getDescricao() != null && banda.getDescricao().length() > 1000)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Os dados da banda excedem o tamanho permitido.");
+        }
     }
     private void validarId(Long id) {
         if (id == null || id <= 0) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "O identificador da banda é inválido.");

@@ -5,13 +5,20 @@ import br.com.ifba.avaliacao.dto.AvaliacaoDtos.Criar;
 import br.com.ifba.avaliacao.dto.AvaliacaoDtos.VotoRequest;
 import br.com.ifba.avaliacao.service.AvaliacaoIService;
 import jakarta.validation.Valid;
-import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 /** Endpoints REST para avaliações e votos. */
 @RestController
@@ -20,53 +27,89 @@ import org.springframework.web.bind.annotation.*;
 public class AvaliacaoController implements AvaliacaoIController {
     private final AvaliacaoIService avaliacaoService;
 
-    /** Lista avaliações, com filtro opcional por item.
-     * @return avaliações e HTTP 200
+    /**
+     * Lista avaliações, com filtro opcional por item.
+     * @param itemId identificador opcional do item musical
+     * @return avaliações encontradas e HTTP 200
      */
-    @Override @GetMapping(path = {"", "/findall"}, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> findAll(@RequestParam(required=false) Long itemId) {
+    @Override
+    @GetMapping(path = {"", "/findall"}, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> findAll(@RequestParam(name = "itemId", required = false) Long itemId) {
         return ResponseEntity.status(HttpStatus.OK).body(avaliacaoService.listar(itemId));
     }
-    /** Busca avaliação por identificador.
-     * @return avaliação e HTTP 200
+
+    /**
+     * Busca avaliação pelo identificador.
+     * @param id identificador da avaliação
+     * @return avaliação encontrada e HTTP 200
      */
-    @Override @GetMapping(path = {"/{id}", "/findbyid/{id}"}, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> findById(@PathVariable Long id) { return ResponseEntity.status(HttpStatus.OK).body(avaliacaoService.buscar(id)); }
-    /** Publica avaliação para o usuário autenticado.
+    @Override
+    @GetMapping(path = {"/{id}", "/findbyid/{id}"}, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> findById(@PathVariable("id") Long id) {
+        return ResponseEntity.status(HttpStatus.OK).body(avaliacaoService.buscar(id));
+    }
+
+    /**
+     * Publica uma avaliação em nome do usuário autenticado.
+     * @param dados texto e identificador do item avaliado
+     * @param auth identidade autenticada pelo token
      * @return avaliação criada e HTTP 201
      */
-    @Override @PostMapping(path = {"", "/save"}, consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    @Override
+    @PostMapping(path = {"", "/save"}, consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<?> save(@Valid @RequestBody Criar dados, Authentication auth) {
         return ResponseEntity.status(HttpStatus.CREATED).body(avaliacaoService.criar(dados, auth.getName()));
     }
-    /** Atualiza avaliação do usuário autenticado.
+
+    /**
+     * Atualiza uma avaliação do usuário autenticado.
+     * @param id identificador da avaliação
+     * @param dados novos dados da avaliação
+     * @param auth identidade autenticada pelo token
      * @return avaliação atualizada e HTTP 200
      */
-    @Override @PutMapping(path = {"/{id}", "/update/{id}"}, consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> update(@PathVariable Long id, @Valid @RequestBody Atualizar dados, Authentication auth) {
+    @Override
+    @PutMapping(path = {"/{id}", "/update/{id}"}, consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> update(@PathVariable("id") Long id, @Valid @RequestBody Atualizar dados, Authentication auth) {
         return ResponseEntity.status(HttpStatus.OK).body(avaliacaoService.atualizar(id, dados, auth.getName()));
     }
-    /** Exclui avaliação do usuário autenticado.
+
+    /**
+     * Exclui uma avaliação do usuário autenticado.
+     * @param id identificador da avaliação
+     * @param auth identidade autenticada pelo token
      * @return resposta sem conteúdo e HTTP 204
      */
-    @Override @DeleteMapping(path = {"/{id}", "/delete/{id}"})
-    public ResponseEntity<?> delete(@PathVariable Long id, Authentication auth) {
+    @Override
+    @DeleteMapping(path = {"/{id}", "/delete/{id}"})
+    public ResponseEntity<?> delete(@PathVariable("id") Long id, Authentication auth) {
         avaliacaoService.excluir(id, auth.getName());
         return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
     }
-    /** Registra um voto útil ou não útil.
-     * @return resposta sem conteúdo e HTTP 201
+
+    /**
+     * Registra um voto útil ou não útil.
+     * @param id identificador da avaliação
+     * @param dados valor do voto
+     * @param auth identidade autenticada pelo token
+     * @return resposta sem corpo e HTTP 201
      */
-    @Override @PostMapping(path = "/{id}/votos", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> vote(@PathVariable Long id, @Valid @RequestBody VotoRequest dados, Authentication auth) {
+    @Override
+    @PostMapping(path = "/{id}/votos", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<?> vote(@PathVariable("id") Long id, @Valid @RequestBody VotoRequest dados, Authentication auth) {
         avaliacaoService.votar(id, dados, auth.getName());
         return ResponseEntity.status(HttpStatus.CREATED).build();
     }
-    /** Remove o voto do usuário autenticado.
+
+    /**
+     * Remove o voto do usuário autenticado.
+     * @param id identificador da avaliação
+     * @param auth identidade autenticada pelo token
      * @return resposta sem conteúdo e HTTP 204
      */
-    @Override @DeleteMapping(path = "/{id}/votos")
-    public ResponseEntity<?> removeVote(@PathVariable Long id, Authentication auth) {
+    @Override
+    @DeleteMapping(path = "/{id}/votos")
+    public ResponseEntity<?> removeVote(@PathVariable("id") Long id, Authentication auth) {
         avaliacaoService.removerVoto(id, auth.getName());
         return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
     }
