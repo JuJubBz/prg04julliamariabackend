@@ -2,9 +2,11 @@ package br.com.ifba.banda.controller;
 
 import br.com.ifba.banda.entity.Banda;
 import br.com.ifba.banda.service.BandaIService;
-import br.com.ifba.catalogo.dto.ItemDtos.Resposta;
+import br.com.ifba.banda.dto.BandaGetResponseDto;
+import br.com.ifba.banda.dto.BandaPostRequestDto;
+import br.com.ifba.banda.dto.BandaPutRequestDto;
+import br.com.ifba.infrastructure.mapper.ObjectMapperUtil;
 import jakarta.validation.Valid;
-import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -25,6 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class BandaController implements BandaIController {
     private final BandaIService bandaService;
+    private final ObjectMapperUtil objectMapperUtil;
 
     /**
      * Lista bandas e aplica o filtro opcional por nome.
@@ -34,31 +37,35 @@ public class BandaController implements BandaIController {
     @Override
     @GetMapping(path = {"", "/findall"}, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<?> findAll(@RequestParam(name = "q", required = false) String q) {
-        List<Resposta> resposta = bandaService.findAll(q).stream().map(Resposta::de).toList();
-        return ResponseEntity.status(HttpStatus.OK).body(resposta);
+        return ResponseEntity.status(HttpStatus.OK)
+                .body(objectMapperUtil.mapAll(bandaService.findAll(q), BandaGetResponseDto.class));
     }
 
     /**
      * Cadastra uma banda.
-     * @param banda dados da banda
+     * @param dados dados da banda
      * @return banda criada e HTTP 201
      */
     @Override
     @PostMapping(path = "/save", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> save(@Valid @RequestBody Banda banda) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(Resposta.de(bandaService.save(banda)));
+    public ResponseEntity<?> save(@Valid @RequestBody BandaPostRequestDto dados) {
+        Banda banda = objectMapperUtil.map(dados, Banda.class);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(objectMapperUtil.map(bandaService.save(banda), BandaGetResponseDto.class));
     }
 
     /**
      * Atualiza uma banda existente.
      * @param id identificador da banda
-     * @param banda novos dados da banda
+     * @param dados novos dados da banda
      * @return banda atualizada e HTTP 200
      */
     @Override
     @PutMapping(path = "/update/{id}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> update(@PathVariable("id") Long id, @Valid @RequestBody Banda banda) {
-        return ResponseEntity.status(HttpStatus.OK).body(Resposta.de(bandaService.update(id, banda)));
+    public ResponseEntity<?> update(@PathVariable("id") Long id, @Valid @RequestBody BandaPutRequestDto dados) {
+        Banda banda = objectMapperUtil.map(dados, Banda.class);
+        return ResponseEntity.status(HttpStatus.OK)
+                .body(objectMapperUtil.map(bandaService.update(id, banda), BandaGetResponseDto.class));
     }
 
     /**
@@ -81,7 +88,8 @@ public class BandaController implements BandaIController {
     @Override
     @GetMapping(path = "/findbyid/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<?> findById(@PathVariable("id") Long id) {
-        return ResponseEntity.status(HttpStatus.OK).body(Resposta.de(bandaService.findById(id)));
+        return ResponseEntity.status(HttpStatus.OK)
+                .body(objectMapperUtil.map(bandaService.findById(id), BandaGetResponseDto.class));
     }
 
     /**
@@ -92,7 +100,7 @@ public class BandaController implements BandaIController {
     @Override
     @GetMapping(path = "/findbyname/{nome}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<?> findByNome(@PathVariable("nome") String nome) {
-        List<Resposta> resposta = bandaService.findByNome(nome).stream().map(Resposta::de).toList();
-        return ResponseEntity.status(HttpStatus.OK).body(resposta);
+        return ResponseEntity.status(HttpStatus.OK)
+                .body(objectMapperUtil.mapAll(bandaService.findByNome(nome), BandaGetResponseDto.class));
     }
 }

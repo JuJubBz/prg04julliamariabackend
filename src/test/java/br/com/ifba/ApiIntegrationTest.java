@@ -56,7 +56,8 @@ class ApiIntegrationTest {
     @Test void endpointsCrudDeAlbum() throws Exception {
         String album="{\"nome\":\"Album REST\",\"artista\":\"Artista REST\",\"descricao\":\"Criado no teste\"}";
         String criado=mvc.perform(post("/albums/save").header("Authorization","Bearer "+token).contentType(MediaType.APPLICATION_JSON).content(album))
-                .andExpect(status().isCreated()).andExpect(jsonPath("$.nome").value("Album REST")).andReturn().getResponse().getContentAsString();
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.nome").value("Album REST"))
+                .andExpect(jsonPath("$.tipo").value("ALBUM")).andReturn().getResponse().getContentAsString();
         long id=json.readTree(criado).get("id").asLong();
         mvc.perform(get("/albums/findall")).andExpect(status().isOk()).andExpect(jsonPath("$[0].id").exists());
         mvc.perform(get("/albums/findbyid/"+id)).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(id));
@@ -65,7 +66,54 @@ class ApiIntegrationTest {
                         .content("{\"nome\":\"Album atualizado\",\"artista\":\"Artista REST\",\"descricao\":\"Atualizado\"}"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.nome").value("Album atualizado"));
         mvc.perform(delete("/albums/delete/"+id).header("Authorization","Bearer "+token)).andExpect(status().isNoContent());
-        mvc.perform(get("/albums/findbyid/"+id)).andExpect(status().isNotFound());
+        mvc.perform(get("/albums/findbyid/"+id)).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.mensagem").exists())
+                .andExpect(jsonPath("$.timestamp").exists());
+    }
+
+    @Test void dtoDeArtistaBandaEMusicaMapeiaEntradaESaida() throws Exception {
+        String sufixo = UUID.randomUUID().toString();
+
+        mvc.perform(post("/api/artistas/save").header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"Artista DTO " + sufixo + "\",\"descricao\":\"Biografia\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").isNumber())
+                .andExpect(jsonPath("$.tipo").value("ARTISTA"))
+                .andExpect(jsonPath("$.nome").value("Artista DTO " + sufixo));
+
+        mvc.perform(post("/api/bandas/save").header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"Banda DTO " + sufixo + "\",\"descricao\":\"Descrição\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.tipo").value("BANDA"))
+                .andExpect(jsonPath("$.nome").value("Banda DTO " + sufixo));
+
+        mvc.perform(post("/api/musicas/save").header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"Música DTO " + sufixo + "\",\"artista\":\"Intérprete\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.tipo").value("MUSICA"))
+                .andExpect(jsonPath("$.artista").value("Intérprete"));
+    }
+
+    @Test void dtoInvalidoRetornaErroPadronizadoSemStackTrace() throws Exception {
+        mvc.perform(post("/api/artistas/save").header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"nome\":\" \"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.mensagem").exists())
+                .andExpect(jsonPath("$.timestamp").exists())
+                .andExpect(jsonPath("$.stackTrace").doesNotExist());
+    }
+
+    @Test void erroSpringMantemStatusHttpEFormatoDaApi() throws Exception {
+        mvc.perform(get("/api/auth/login"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(jsonPath("$.status").value(405))
+                .andExpect(jsonPath("$.mensagem").exists())
+                .andExpect(jsonPath("$.timestamp").exists());
     }
 
     @Test void cicloDeAvaliacaoEVotoComControleDeDuplicidade() throws Exception {

@@ -1,10 +1,12 @@
 package br.com.ifba.musica.controller;
 
-import br.com.ifba.catalogo.dto.ItemDtos.Resposta;
+import br.com.ifba.infrastructure.mapper.ObjectMapperUtil;
 import br.com.ifba.musica.entity.Musica;
 import br.com.ifba.musica.service.MusicaIService;
+import br.com.ifba.musica.dto.MusicaGetResponseDto;
+import br.com.ifba.musica.dto.MusicaPostRequestDto;
+import br.com.ifba.musica.dto.MusicaPutRequestDto;
 import jakarta.validation.Valid;
-import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -25,6 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class MusicaController implements MusicaIController {
     private final MusicaIService musicaService;
+    private final ObjectMapperUtil objectMapperUtil;
 
     /**
      * Lista músicas e aplica o filtro opcional por nome.
@@ -34,31 +37,35 @@ public class MusicaController implements MusicaIController {
     @Override
     @GetMapping(path = {"", "/findall"}, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<?> findAll(@RequestParam(name = "q", required = false) String q) {
-        List<Resposta> resposta = musicaService.findAll(q).stream().map(Resposta::de).toList();
-        return ResponseEntity.status(HttpStatus.OK).body(resposta);
+        return ResponseEntity.status(HttpStatus.OK)
+                .body(objectMapperUtil.mapAll(musicaService.findAll(q), MusicaGetResponseDto.class));
     }
 
     /**
      * Cadastra uma música.
-     * @param musica dados da música
+     * @param dados dados da música
      * @return música criada e HTTP 201
      */
     @Override
     @PostMapping(path = "/save", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> save(@Valid @RequestBody Musica musica) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(Resposta.de(musicaService.save(musica)));
+    public ResponseEntity<?> save(@Valid @RequestBody MusicaPostRequestDto dados) {
+        Musica musica = objectMapperUtil.map(dados, Musica.class);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(objectMapperUtil.map(musicaService.save(musica), MusicaGetResponseDto.class));
     }
 
     /**
      * Atualiza uma música existente.
      * @param id identificador da música
-     * @param musica novos dados da música
+     * @param dados novos dados da música
      * @return música atualizada e HTTP 200
      */
     @Override
     @PutMapping(path = "/update/{id}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> update(@PathVariable("id") Long id, @Valid @RequestBody Musica musica) {
-        return ResponseEntity.status(HttpStatus.OK).body(Resposta.de(musicaService.update(id, musica)));
+    public ResponseEntity<?> update(@PathVariable("id") Long id, @Valid @RequestBody MusicaPutRequestDto dados) {
+        Musica musica = objectMapperUtil.map(dados, Musica.class);
+        return ResponseEntity.status(HttpStatus.OK)
+                .body(objectMapperUtil.map(musicaService.update(id, musica), MusicaGetResponseDto.class));
     }
 
     /**
@@ -81,7 +88,8 @@ public class MusicaController implements MusicaIController {
     @Override
     @GetMapping(path = "/findbyid/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<?> findById(@PathVariable("id") Long id) {
-        return ResponseEntity.status(HttpStatus.OK).body(Resposta.de(musicaService.findById(id)));
+        return ResponseEntity.status(HttpStatus.OK)
+                .body(objectMapperUtil.map(musicaService.findById(id), MusicaGetResponseDto.class));
     }
 
     /**
@@ -92,7 +100,7 @@ public class MusicaController implements MusicaIController {
     @Override
     @GetMapping(path = "/findbyname/{nome}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<?> findByNome(@PathVariable("nome") String nome) {
-        List<Resposta> resposta = musicaService.findByNome(nome).stream().map(Resposta::de).toList();
-        return ResponseEntity.status(HttpStatus.OK).body(resposta);
+        return ResponseEntity.status(HttpStatus.OK)
+                .body(objectMapperUtil.mapAll(musicaService.findByNome(nome), MusicaGetResponseDto.class));
     }
 }

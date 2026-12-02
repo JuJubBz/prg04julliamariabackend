@@ -2,9 +2,11 @@ package br.com.ifba.album.controller;
 
 import br.com.ifba.album.entity.Album;
 import br.com.ifba.album.service.AlbumIService;
-import br.com.ifba.catalogo.dto.ItemDtos.Resposta;
+import br.com.ifba.album.dto.AlbumGetResponseDto;
+import br.com.ifba.album.dto.AlbumPostRequestDto;
+import br.com.ifba.album.dto.AlbumPutRequestDto;
+import br.com.ifba.infrastructure.mapper.ObjectMapperUtil;
 import jakarta.validation.Valid;
-import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -25,6 +27,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class AlbumController implements AlbumIController {
     private final AlbumIService albumService;
+    private final ObjectMapperUtil objectMapperUtil;
 
     /** Lista todos os álbuns cadastrados.
      * @return lista de álbuns e HTTP 200
@@ -32,29 +35,33 @@ public class AlbumController implements AlbumIController {
     @Override
     @GetMapping(path = {"", "/findall"}, produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<?> findAll(@RequestParam(name = "q", required = false) String q) {
-        List<Resposta> resposta = albumService.findAll(q).stream().map(Resposta::de).toList();
-        return ResponseEntity.status(HttpStatus.OK).body(resposta);
+        return ResponseEntity.status(HttpStatus.OK)
+                .body(objectMapperUtil.mapAll(albumService.findAll(q), AlbumGetResponseDto.class));
     }
 
     /** Cadastra um álbum.
-     * @param album dados do álbum
+     * @param dados dados do álbum
      * @return álbum criado e HTTP 201
      */
     @Override
     @PostMapping(path = "/save", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> save(@Valid @RequestBody Album album) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(Resposta.de(albumService.save(album)));
+    public ResponseEntity<?> save(@Valid @RequestBody AlbumPostRequestDto dados) {
+        Album album = objectMapperUtil.map(dados, Album.class);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(objectMapperUtil.map(albumService.save(album), AlbumGetResponseDto.class));
     }
 
     /** Atualiza os dados de um álbum existente.
      * @param id identificador do álbum
-     * @param album novos dados do álbum
+     * @param dados novos dados do álbum
      * @return álbum atualizado e HTTP 200
      */
     @Override
     @PutMapping(path = "/update/{id}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> update(@PathVariable("id") Long id, @Valid @RequestBody Album album) {
-        return ResponseEntity.status(HttpStatus.OK).body(Resposta.de(albumService.update(id, album)));
+    public ResponseEntity<?> update(@PathVariable("id") Long id, @Valid @RequestBody AlbumPutRequestDto dados) {
+        Album album = objectMapperUtil.map(dados, Album.class);
+        return ResponseEntity.status(HttpStatus.OK)
+                .body(objectMapperUtil.map(albumService.update(id, album), AlbumGetResponseDto.class));
     }
 
     /** Exclui um álbum.
@@ -75,7 +82,8 @@ public class AlbumController implements AlbumIController {
     @Override
     @GetMapping(path = "/findbyid/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<?> findById(@PathVariable("id") Long id) {
-        return ResponseEntity.status(HttpStatus.OK).body(Resposta.de(albumService.findById(id)));
+        return ResponseEntity.status(HttpStatus.OK)
+                .body(objectMapperUtil.map(albumService.findById(id), AlbumGetResponseDto.class));
     }
 
     /** Pesquisa álbuns pelo nome.
@@ -85,7 +93,7 @@ public class AlbumController implements AlbumIController {
     @Override
     @GetMapping(path = "/findbyname/{nome}", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<?> findByNome(@PathVariable("nome") String nome) {
-        List<Resposta> resposta = albumService.findByNome(nome).stream().map(Resposta::de).toList();
-        return ResponseEntity.status(HttpStatus.OK).body(resposta);
+        return ResponseEntity.status(HttpStatus.OK)
+                .body(objectMapperUtil.mapAll(albumService.findByNome(nome), AlbumGetResponseDto.class));
     }
 }

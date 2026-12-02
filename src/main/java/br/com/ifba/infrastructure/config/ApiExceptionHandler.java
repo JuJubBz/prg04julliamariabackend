@@ -2,10 +2,13 @@ package br.com.ifba.infrastructure.config;
 
 import jakarta.validation.ConstraintViolationException;
 import java.util.Objects;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -16,6 +19,8 @@ import org.springframework.web.server.ResponseStatusException;
 /** Converte erros de validação e de negócio para JSON padronizado. */
 @RestControllerAdvice
 public class ApiExceptionHandler {
+
+    private static final Logger LOGGER = LoggerFactory.getLogger(ApiExceptionHandler.class);
 
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<ApiErrorResponse> handleResponseStatus(ResponseStatusException exception) {
@@ -41,7 +46,20 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ApiErrorResponse> handleConflict(DataIntegrityViolationException exception) {
-        return erro(HttpStatus.CONFLICT, "Já existe um registro com os mesmos dados únicos.");
+        return erro(HttpStatus.CONFLICT, "A operação conflita com um registro existente ou relacionado.");
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ApiErrorResponse> handleUnexpected(Exception exception) {
+        if (exception instanceof ErrorResponse springError) {
+            HttpStatus status = HttpStatus.resolve(springError.getStatusCode().value());
+            if (status != null && status.is4xxClientError()) {
+                return erro(status, status.getReasonPhrase());
+            }
+        }
+
+        LOGGER.error("Erro inesperado ao processar a requisição.", exception);
+        return erro(HttpStatus.INTERNAL_SERVER_ERROR, "Ocorreu um erro inesperado no servidor.");
     }
 
     private ResponseEntity<ApiErrorResponse> erro(HttpStatus status, String mensagem) {
