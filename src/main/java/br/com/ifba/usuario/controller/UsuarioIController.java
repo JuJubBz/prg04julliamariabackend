@@ -1,16 +1,17 @@
 package br.com.ifba.usuario.controller;
 
-import br.com.ifba.usuario.dto.AuthDtos.Cadastro;
-import br.com.ifba.usuario.dto.AuthDtos.AtualizarUsuario;
-import br.com.ifba.usuario.dto.AuthDtos.Login;
+import br.com.ifba.usuario.dto.LoginPostRequestDto;
+import br.com.ifba.usuario.dto.UsuarioPostRequestDto;
+import br.com.ifba.usuario.dto.UsuarioPutRequestDto;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 
 /** Contrato REST para cadastro e autenticação de usuários. */
 public interface UsuarioIController {
-    ResponseEntity<?> cadastrar(Cadastro dados);
-    ResponseEntity<?> login(Login dados);
+    ResponseEntity<?> cadastrar(UsuarioPostRequestDto dados);
+    ResponseEntity<?> login(LoginPostRequestDto dados);
     ResponseEntity<?> findAll();
     ResponseEntity<?> findById(Long id);
-    ResponseEntity<?> update(Long id, AtualizarUsuario dados);
-    ResponseEntity<?> delete(Long id);
+    ResponseEntity<?> update(Long id, UsuarioPutRequestDto dados, Authentication auth);
+    ResponseEntity<?> delete(Long id, Authentication auth);
 }

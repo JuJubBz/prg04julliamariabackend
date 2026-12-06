@@ -1,7 +1,7 @@
 package br.com.ifba.catalogo.controller;
 
-import br.com.ifba.catalogo.dto.ItemDtos.Criar;
-import br.com.ifba.catalogo.dto.ItemDtos.Atualizar;
+import br.com.ifba.catalogo.dto.ItemPostRequestDto;
+import br.com.ifba.catalogo.dto.ItemPutRequestDto;
 import br.com.ifba.catalogo.service.CatalogoIService;
 import br.com.ifba.infrastructure.entity.TipoItem;
 import jakarta.validation.Valid;
@@ -46,7 +46,7 @@ public class CatalogoController implements CatalogoIController {
      */
     @Override
     @PostMapping(path = {"", "/save"}, consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> save(@Valid @RequestBody Criar dados) {
+    public ResponseEntity<?> save(@Valid @RequestBody ItemPostRequestDto dados) {
         return ResponseEntity.status(HttpStatus.CREATED).body(catalogoService.criar(dados));
     }
 
@@ -69,7 +69,7 @@ public class CatalogoController implements CatalogoIController {
      */
     @Override
     @PutMapping(path = "/update/{id}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> update(@PathVariable("id") Long id, @Valid @RequestBody Atualizar dados) {
+    public ResponseEntity<?> update(@PathVariable("id") Long id, @Valid @RequestBody ItemPutRequestDto dados) {
         return ResponseEntity.status(HttpStatus.OK).body(catalogoService.atualizar(id, dados));
     }
 

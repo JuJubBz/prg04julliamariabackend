@@ -1,8 +1,8 @@
 package br.com.ifba.avaliacao.controller;
 
-import br.com.ifba.avaliacao.dto.AvaliacaoDtos.Atualizar;
-import br.com.ifba.avaliacao.dto.AvaliacaoDtos.Criar;
-import br.com.ifba.avaliacao.dto.AvaliacaoDtos.VotoRequest;
+import br.com.ifba.avaliacao.dto.AvaliacaoPostRequestDto;
+import br.com.ifba.avaliacao.dto.AvaliacaoPutRequestDto;
+import br.com.ifba.avaliacao.dto.VotoPostRequestDto;
 import br.com.ifba.avaliacao.service.AvaliacaoIService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -57,7 +57,7 @@ public class AvaliacaoController implements AvaliacaoIController {
      */
     @Override
     @PostMapping(path = {"", "/save"}, consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> save(@Valid @RequestBody Criar dados, Authentication auth) {
+    public ResponseEntity<?> save(@Valid @RequestBody AvaliacaoPostRequestDto dados, Authentication auth) {
         return ResponseEntity.status(HttpStatus.CREATED).body(avaliacaoService.criar(dados, auth.getName()));
     }
 
@@ -70,7 +70,7 @@ public class AvaliacaoController implements AvaliacaoIController {
      */
     @Override
     @PutMapping(path = {"/{id}", "/update/{id}"}, consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> update(@PathVariable("id") Long id, @Valid @RequestBody Atualizar dados, Authentication auth) {
+    public ResponseEntity<?> update(@PathVariable("id") Long id, @Valid @RequestBody AvaliacaoPutRequestDto dados, Authentication auth) {
         return ResponseEntity.status(HttpStatus.OK).body(avaliacaoService.atualizar(id, dados, auth.getName()));
     }
 
@@ -96,7 +96,7 @@ public class AvaliacaoController implements AvaliacaoIController {
      */
     @Override
     @PostMapping(path = "/{id}/votos", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> vote(@PathVariable("id") Long id, @Valid @RequestBody VotoRequest dados, Authentication auth) {
+    public ResponseEntity<?> vote(@PathVariable("id") Long id, @Valid @RequestBody VotoPostRequestDto dados, Authentication auth) {
         avaliacaoService.votar(id, dados, auth.getName());
         return ResponseEntity.status(HttpStatus.CREATED).build();
     }

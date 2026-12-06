@@ -40,8 +40,10 @@ class ApiIntegrationTest {
         mvc.perform(post("/api/auth/login").contentType(MediaType.APPLICATION_JSON).content("""
                 {"email":"%s","senha":"errada"}
                 """.formatted(email))).andExpect(status().isUnauthorized());
+        // Corpo vazio: todos os campos obrigatórios aparecem na lista "erros" do handler.
         mvc.perform(post("/api/auth/cadastro").contentType(MediaType.APPLICATION_JSON).content("{}"))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.erros.length()").value(3));
     }
 
     @Test void pesquisaCatalogoPorCategoriaETexto() throws Exception {
@@ -157,5 +159,27 @@ class ApiIntegrationTest {
         mvc.perform(delete("/api/avaliacoes/"+id).header("Authorization","Bearer "+otherToken)).andExpect(status().isForbidden());
         mvc.perform(put("/api/avaliacoes/999999").header("Authorization","Bearer "+token).contentType(MediaType.APPLICATION_JSON).content("{\"texto\":\"x\"}"))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test void usuarioSoAlteraEExcluiAPropriaConta() throws Exception {
+        String other="outro-"+UUID.randomUUID()+"@exemplo.com";
+        String criado=mvc.perform(post("/api/auth/cadastro").contentType(MediaType.APPLICATION_JSON).content("""
+                {"nome":"Outra Pessoa","email":"%s","senha":"senha-segura-123"}
+                """.formatted(other))).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        long outroId=json.readTree(criado).get("id").asLong();
+        mvc.perform(put("/api/usuarios/update/"+outroId).header("Authorization","Bearer "+token).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"Invasor\",\"email\":\"invasor@exemplo.com\"}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(delete("/api/usuarios/delete/"+outroId).header("Authorization","Bearer "+token)).andExpect(status().isForbidden());
+        mvc.perform(put("/api/usuarios/update/999999").header("Authorization","Bearer "+token).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"nome\":\"Ninguem\",\"email\":\"ninguem@exemplo.com\"}"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test void consultasPublicasTambemSemPrefixoApi() throws Exception {
+        mvc.perform(get("/artistas/findall")).andExpect(status().isOk());
+        mvc.perform(get("/bandas/findall")).andExpect(status().isOk());
+        mvc.perform(get("/musicas/findall")).andExpect(status().isOk());
+        mvc.perform(get("/albuns/findbyid/999999")).andExpect(status().isNotFound()).andExpect(jsonPath("$.mensagem").exists());
     }
 }

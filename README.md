@@ -8,7 +8,8 @@ Backend REST para pesquisar itens musicais, publicar avaliações e votar se uma
 
 - Java 17 e Maven 3.6 ou superior;
 - Spring Boot 3.3.5, Spring Web, Spring Data JPA, Spring Security e Bean Validation;
-- Lombok para gerar os construtores de dependências do módulo de álbuns;
+- Lombok para gerar os construtores de dependências e os getters/setters dos DTOs;
+- ModelMapper (via `ObjectMapperUtil`) para converter entidades em DTOs e vice-versa;
 - PostgreSQL para execução normal; H2 para testes;
 - JWT HS256 para autenticação e Springdoc OpenAPI para explorar a API.
 
@@ -32,20 +33,70 @@ Na raiz do projeto, execute `mvn spring-boot:run`. A API ficará em `http://loca
 
 O código está em `src/main/java/br/com/ifba` e segue o padrão de pacotes do projeto anterior:
 
-- `album`, `artista`, `banda` e `musica`: cada domínio tem `IController`, controller, entity, repository, `IService` e service;
+- `album`, `artista`, `banda` e `musica`: cada domínio tem `IController`, controller, dto, entity, repository, `IService` e service;
 - `avaliacao`: `AvaliacaoIController`/`AvaliacaoController` e `AvaliacaoIService`/`AvaliacaoService`, além de DTOs, entidades e repositórios de avaliação/voto;
 - `catalogo`: `CatalogoIController`/`CatalogoController` e `CatalogoIService`/`CatalogoService` para operações agregadas;
-- `usuario`: `UsuarioIController`/`UsuarioController` e `UsuarioIService`/`UsuarioService` para cadastro e login;
-- `infrastructure/{config,entity,repository}`: segurança compartilhada e entidade/repositório-base de item musical;
+- `usuario`: `UsuarioIController`/`UsuarioController` e `UsuarioIService`/`UsuarioService` para cadastro, login e manutenção da própria conta, além dos DTOs;
+- `infrastructure/config`: segurança (JWT e `SecurityConfig`);
+- `infrastructure/entity` e `infrastructure/repository`: entidade e repositório-base de item musical;
+- `infrastructure/mapper`: `ObjectMapperUtil`, que converte entidades e DTOs com o ModelMapper;
+- `infrastructure/exception`: `BusinessException` e especializações, `ApiErrorResponse` e `ApiExceptionHandler`;
 - `MusicalReviewsApplication.java`: classe principal no pacote raiz, para o Spring localizar os domínios e a infraestrutura.
 
 Cada controller recebe HTTP e delega ao service do próprio domínio; services usam repositories para acessar entidades persistidas. Um controller não chama outro controller. As entidades musicais estendem `ItemMusical` e usam herança JPA `SINGLE_TABLE`; cada tipo tem seu repositório e serviço próprios.
+
+### DTOs
+
+Nenhum endpoint recebe ou devolve entidades JPA. Cada domínio tem, no pacote `dto`:
+
+- `XPostRequestDto`: corpo do cadastro (`POST`), sem `id`, com as validações (`@NotBlank`, `@Size`...);
+- `XPutRequestDto`: corpo da atualização (`PUT`); o `id` vai na URL;
+- `XGetResponseDto`: o que a API devolve, sem dados sensíveis (o usuário nunca expõe senha ou hash).
+
+Avaliações também têm `VotoPostRequestDto`, e o login usa `LoginPostRequestDto` e `TokenGetResponseDto`. Os nomes dos campos JSON não mudaram em relação à versão anterior.
+
+As conversões usam o `ObjectMapperUtil` (`map` e `mapAll`). Nos domínios de álbum, artista, banda e música, a conversão é feita no controller e o service trabalha com a entidade. Em avaliação, usuário e catálogo, o service devolve o DTO, porque a resposta depende de dados que só ele tem: contagem de votos, autor e item da avaliação, e hash da senha.
+
+### Exceções
+
+Os services lançam exceções próprias, todas em `infrastructure/exception`:
+
+| Exceção | Status |
+| --- | --- |
+| `BusinessException` | 400 |
+| `NotFoundException` | 404 |
+| `ConflictException` | 409 |
+| `UnauthorizedException` | 401 |
+| `ForbiddenException` | 403 |
+
+O `ApiExceptionHandler` (`@RestControllerAdvice`, estende `ResponseEntityExceptionHandler`) converte essas exceções, os erros de validação e os erros do próprio Spring em `ApiErrorResponse`. Violações do banco (registro duplicado ou vinculado a outros cadastros) viram 409, e erros inesperados viram 500 sem expor detalhes. O stack trace só é incluído na resposta com `server.error.include-exception=true`.
+
+### Validação de campos
+
+Os DTOs de entrada têm anotações do Bean Validation (`@NotBlank`, `@NotNull`, `@Size`, `@Email`), e os controllers recebem o corpo com `@Valid @RequestBody`. Assim, dados inválidos são barrados antes de chegar ao service. O `ApiExceptionHandler` sobrescreve `handleMethodArgumentNotValid` e devolve 400 com todos os campos inválidos:
+
+```json
+{
+  "status": 400,
+  "mensagem": "Cheque o(s) campo(s) com erro(s).",
+  "timestamp": "2026-12-01T19:00:00Z",
+  "erros": ["nome: must not be blank", "email: must not be blank", "senha: must not be blank"]
+}
+```
+
+O texto de cada mensagem vem do Bean Validation, no idioma da JVM.
+
+### Transações
+
+Os métodos dos services que escrevem no banco usam `@Transactional` (na classe ou no método), e as consultas usam `@Transactional(readOnly = true)`. Se algo falhar no meio da operação, a transação inteira é desfeita. Por exemplo, ao excluir uma avaliação, os votos dela só continuam apagados se a avaliação também for. As exceções do projeto estendem `RuntimeException`, então o rollback é automático.
+
+### Relacionamentos
 
 `Usuario` tem várias avaliações e votos. Cada `Avaliacao` pertence a um único autor e referencia um `ItemMusical`. `Album`, `Artista`, `Banda` e `Musica` especializam essa entidade-base, identificadas pela coluna discriminadora `tipo`. `Voto` liga usuário e avaliação; uma restrição única no banco impede duplicidade.
 
 ## Endpoints
 
-As respostas de erro usam JSON com `status`, `mensagem` e `timestamp`. Validação usa HTTP 400; recurso inexistente, 404; falta de autenticação, 401; tentativa de alterar avaliação de outra pessoa, 403; duplicidade, 409. Datas são ISO-8601 em UTC.
+As respostas de erro usam JSON com `status`, `mensagem` e `timestamp`; erros de validação também trazem a lista `erros`. Validação usa HTTP 400; recurso inexistente, 404; falta de autenticação, 401; tentativa de alterar avaliação ou conta de outra pessoa, 403; duplicidade, 409. Datas são ISO-8601 em UTC.
 
 | Método e rota | Autenticação | Descrição e respostas |
 | --- | --- | --- |
@@ -90,8 +141,8 @@ As respostas de erro usam JSON com `status`, `mensagem` e `timestamp`. Validaç�
 | `POST /api/auth/login` | Não | Autentica usuário e retorna token (200). |
 | `GET /api/usuarios/findall` | Sim | Lista dados públicos sem senha/hash (200). |
 | `GET /api/usuarios/findbyid/{id}` | Sim | Busca dados públicos por ID (200/404). |
-| `PUT /api/usuarios/update/{id}` | Sim | Atualiza nome/e-mail e, se fornecida, senha criptografada (200/400/404/409). |
-| `DELETE /api/usuarios/delete/{id}` | Sim | Exclui usuário (204/404). |
+| `PUT /api/usuarios/update/{id}` | Sim, dono | Atualiza nome/e-mail e, se fornecida, senha criptografada (200/400/404/409); 403 se não for a própria conta. Depois de trocar o e-mail, faça login de novo: o token guarda o e-mail antigo. |
+| `DELETE /api/usuarios/delete/{id}` | Sim, dono | Exclui a própria conta (204/404); 403 para outra conta; 409 se ainda houver avaliações ou votos vinculados. |
 | `GET /api/avaliacoes?itemId=` | Não | Lista avaliações mais recentes; filtro `itemId` opcional (200). |
 | `GET /api/avaliacoes/{id}` | Não | Busca uma avaliação (200/404). |
 | `POST /api/avaliacoes` | Sim | JSON `{ "texto", "itemId" }`; publica usando a identidade do token (201). |
@@ -100,10 +151,10 @@ As respostas de erro usam JSON com `status`, `mensagem` e `timestamp`. Validaç�
 | `POST /api/avaliacoes/{id}/votos` | Sim | JSON `{ "util": true }` ou `false`; registra voto (201), duplicidade (409). |
 | `DELETE /api/avaliacoes/{id}/votos` | Sim | Remove o próprio voto (204/404). |
 
-Rotas protegidas recebem `Authorization: Bearer <token>`. Avaliação de exemplo: `POST /api/avaliacoes` com `{"texto":"Um disco marcante.","itemId":1}`. A resposta inclui autor, item e totais `votosUteis` e `votosNaoUteis`.
+Rotas protegidas recebem `Authorization: Bearer <token>`. As consultas `GET` de álbuns, artistas, bandas e músicas são públicas tanto com o prefixo `/api` quanto sem ele. Avaliação de exemplo: `POST /api/avaliacoes` com `{"texto":"Um disco marcante.","itemId":1}`. A resposta inclui autor, item e totais `votosUteis` e `votosNaoUteis`.
 
 ## Testes e documentação interativa
 
-Os testes de integração usam banco H2 isolado e MockMvc. As coleções Postman separadas estão em `postman/RiffReview-*.postman_collection.json`. Importe a coleção do módulo e execute as requisições na ordem; altere `baseUrl` se a API não estiver em `http://localhost:8080`. Cadastro e login iniciais preenchem `token` automaticamente.
+Os testes de integração usam banco H2 isolado e MockMvc. As coleções Postman separadas estão em `postman/RiffReview-*.postman_collection.json`. Importe a coleção do módulo e execute as requisições na ordem; altere `baseUrl` se a API não estiver em `http://localhost:8080`. Cadastro e login iniciais preenchem `token` automaticamente. Na coleção de usuário, o passo 12.1 faz login com o novo e-mail depois da atualização, para que a exclusão final use um token válido.
 
 Com a aplicação ativa, abra `http://localhost:8080/swagger-ui.html` para a documentação interativa ou `http://localhost:8080/v3/api-docs` para OpenAPI JSON.

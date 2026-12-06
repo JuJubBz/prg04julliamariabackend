@@ -1,20 +1,24 @@
 package br.com.ifba.usuario.service;
 
+import br.com.ifba.infrastructure.exception.BusinessException;
+import br.com.ifba.infrastructure.exception.ConflictException;
+import br.com.ifba.infrastructure.exception.NotFoundException;
+import br.com.ifba.infrastructure.exception.UnauthorizedException;
 import br.com.ifba.infrastructure.config.JwtService;
-import br.com.ifba.usuario.dto.AuthDtos.AtualizarUsuario;
-import br.com.ifba.usuario.dto.AuthDtos.Cadastro;
-import br.com.ifba.usuario.dto.AuthDtos.Login;
-import br.com.ifba.usuario.dto.AuthDtos.Token;
-import br.com.ifba.usuario.dto.AuthDtos.UsuarioResposta;
+import br.com.ifba.infrastructure.exception.ForbiddenException;
+import br.com.ifba.infrastructure.mapper.ObjectMapperUtil;
+import br.com.ifba.usuario.dto.LoginPostRequestDto;
+import br.com.ifba.usuario.dto.TokenGetResponseDto;
+import br.com.ifba.usuario.dto.UsuarioGetResponseDto;
+import br.com.ifba.usuario.dto.UsuarioPostRequestDto;
+import br.com.ifba.usuario.dto.UsuarioPutRequestDto;
 import br.com.ifba.usuario.entity.Usuario;
 import br.com.ifba.usuario.repository.UsuarioRepository;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
 
 /** Implementa cadastro, autenticação e operações de consulta de usuários. */
 @Service
@@ -24,68 +28,82 @@ public class UsuarioService implements UsuarioIService {
     private final UsuarioRepository usuarios;
     private final PasswordEncoder encoder;
     private final JwtService jwt;
+    private final ObjectMapperUtil objectMapperUtil;
 
     @Override
-    public UsuarioResposta cadastrar(Cadastro dados) {
-        String email = dados.email().trim().toLowerCase();
+    public UsuarioGetResponseDto cadastrar(UsuarioPostRequestDto dados) {
+        String email = dados.getEmail().trim().toLowerCase();
         if (usuarios.existsByEmailIgnoreCase(email)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "E-mail já cadastrado.");
+            throw new ConflictException("E-mail já cadastrado.");
         }
         Usuario usuario = usuarios.save(new Usuario(
-                dados.nome().trim(), email, encoder.encode(dados.senha())));
+                dados.getNome().trim(), email, encoder.encode(dados.getSenha())));
         return resposta(usuario);
     }
 
     @Override
-    public Token login(Login dados) {
-        Usuario usuario = usuarios.findByEmailIgnoreCase(dados.email().trim())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Credenciais inválidas."));
-        if (!encoder.matches(dados.senha(), usuario.getSenhaHash())) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Credenciais inválidas.");
+    public TokenGetResponseDto login(LoginPostRequestDto dados) {
+        Usuario usuario = usuarios.findByEmailIgnoreCase(dados.getEmail().trim())
+                .orElseThrow(() -> new UnauthorizedException("Credenciais inválidas."));
+        if (!encoder.matches(dados.getSenha(), usuario.getSenhaHash())) {
+            throw new UnauthorizedException("Credenciais inválidas.");
         }
-        return new Token(jwt.issue(usuario.getEmail()), "Bearer");
+        return new TokenGetResponseDto(jwt.issue(usuario.getEmail()), "Bearer");
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<UsuarioResposta> findAll() {
-        return usuarios.findAll().stream().map(this::resposta).toList();
+    public List<UsuarioGetResponseDto> findAll() {
+        return objectMapperUtil.mapAll(usuarios.findAll(), UsuarioGetResponseDto.class);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public UsuarioResposta findById(Long id) {
+    public UsuarioGetResponseDto findById(Long id) {
         return resposta(buscar(id));
     }
 
     @Override
-    public UsuarioResposta update(Long id, AtualizarUsuario dados) {
+    public UsuarioGetResponseDto update(Long id, UsuarioPutRequestDto dados, String emailAutenticado) {
         Usuario usuario = buscar(id);
-        String email = dados.email().trim().toLowerCase();
+        autoriza(usuario, emailAutenticado);
+        String email = dados.getEmail().trim().toLowerCase();
         if (usuarios.existsByEmailIgnoreCaseAndIdNot(email, id)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "E-mail já cadastrado.");
+            throw new ConflictException("E-mail já cadastrado.");
         }
-        String senhaHash = dados.senha() == null
+        String senhaHash = dados.getSenha() == null
                 ? usuario.getSenhaHash()
-                : encoder.encode(dados.senha());
-        usuario.atualizarDados(dados.nome().trim(), email, senhaHash);
+                : encoder.encode(dados.getSenha());
+        usuario.atualizarDados(dados.getNome().trim(), email, senhaHash);
         return resposta(usuarios.save(usuario));
     }
 
     @Override
-    public void delete(Long id) {
-        usuarios.delete(buscar(id));
+    public void delete(Long id, String emailAutenticado) {
+        Usuario usuario = buscar(id);
+        autoriza(usuario, emailAutenticado);
+        usuarios.delete(usuario);
     }
 
     private Usuario buscar(Long id) {
         if (id == null || id <= 0) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "O identificador do usuário é inválido.");
+            throw new BusinessException("O identificador do usuário é inválido.");
         }
         return usuarios.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuário não encontrado."));
+                .orElseThrow(() -> new NotFoundException("Usuário não encontrado."));
     }
 
-    private UsuarioResposta resposta(Usuario usuario) {
-        return new UsuarioResposta(usuario.getId(), usuario.getNome(), usuario.getEmail());
+    /**
+     * Cada usuário só pode alterar ou excluir a própria conta. A checagem vem depois da
+     * busca, então um ID inexistente continua respondendo 404.
+     */
+    private void autoriza(Usuario usuario, String emailAutenticado) {
+        if (emailAutenticado == null || !usuario.getEmail().equalsIgnoreCase(emailAutenticado)) {
+            throw new ForbiddenException("Você só pode alterar ou excluir a própria conta.");
+        }
+    }
+
+    private UsuarioGetResponseDto resposta(Usuario usuario) {
+        return objectMapperUtil.map(usuario, UsuarioGetResponseDto.class);
     }
 }

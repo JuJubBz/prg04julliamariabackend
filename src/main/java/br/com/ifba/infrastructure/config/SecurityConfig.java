@@ -1,5 +1,6 @@
 package br.com.ifba.infrastructure.config;
 
+import br.com.ifba.infrastructure.exception.ApiErrorResponse;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.time.Instant;
@@ -36,7 +37,9 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/**", "/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .requestMatchers("/api/usuarios", "/api/usuarios/**").authenticated()
-                        .requestMatchers(HttpMethod.GET, "/albums/**", "/albuns/**").permitAll()
+                        // Consultas públicas também nas rotas sem /api (antes só álbuns eram liberados).
+                        .requestMatchers(HttpMethod.GET, "/albums/**", "/albuns/**", "/artistas/**",
+                                "/bandas/**", "/musicas/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/**").permitAll()
                         .anyRequest().authenticated())
                 .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class).build();

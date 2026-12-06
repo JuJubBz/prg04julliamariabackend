@@ -1,18 +1,18 @@
 package br.com.ifba.usuario.service;
 
-import br.com.ifba.usuario.dto.AuthDtos.Cadastro;
-import br.com.ifba.usuario.dto.AuthDtos.AtualizarUsuario;
-import br.com.ifba.usuario.dto.AuthDtos.Login;
-import br.com.ifba.usuario.dto.AuthDtos.Token;
-import br.com.ifba.usuario.dto.AuthDtos.UsuarioResposta;
+import br.com.ifba.usuario.dto.LoginPostRequestDto;
+import br.com.ifba.usuario.dto.TokenGetResponseDto;
+import br.com.ifba.usuario.dto.UsuarioGetResponseDto;
+import br.com.ifba.usuario.dto.UsuarioPostRequestDto;
+import br.com.ifba.usuario.dto.UsuarioPutRequestDto;
 import java.util.List;
 
 /** Contrato de cadastro e autenticação de usuários. */
 public interface UsuarioIService {
-    UsuarioResposta cadastrar(Cadastro dados);
-    Token login(Login dados);
-    List<UsuarioResposta> findAll();
-    UsuarioResposta findById(Long id);
-    UsuarioResposta update(Long id, AtualizarUsuario dados);
-    void delete(Long id);
+    UsuarioGetResponseDto cadastrar(UsuarioPostRequestDto dados);
+    TokenGetResponseDto login(LoginPostRequestDto dados);
+    List<UsuarioGetResponseDto> findAll();
+    UsuarioGetResponseDto findById(Long id);
+    UsuarioGetResponseDto update(Long id, UsuarioPutRequestDto dados, String emailAutenticado);
+    void delete(Long id, String emailAutenticado);
 }

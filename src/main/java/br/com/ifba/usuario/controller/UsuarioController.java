@@ -1,14 +1,15 @@
 package br.com.ifba.usuario.controller;
 
-import br.com.ifba.usuario.dto.AuthDtos.AtualizarUsuario;
-import br.com.ifba.usuario.dto.AuthDtos.Cadastro;
-import br.com.ifba.usuario.dto.AuthDtos.Login;
+import br.com.ifba.usuario.dto.LoginPostRequestDto;
+import br.com.ifba.usuario.dto.UsuarioPostRequestDto;
+import br.com.ifba.usuario.dto.UsuarioPutRequestDto;
 import br.com.ifba.usuario.service.UsuarioIService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -32,7 +33,7 @@ public class UsuarioController implements UsuarioIController {
      */
     @Override
     @PostMapping(path = "/api/auth/cadastro", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> cadastrar(@Valid @RequestBody Cadastro dados) {
+    public ResponseEntity<?> cadastrar(@Valid @RequestBody UsuarioPostRequestDto dados) {
         return ResponseEntity.status(HttpStatus.CREATED).body(usuarioService.cadastrar(dados));
     }
 
@@ -43,7 +44,7 @@ public class UsuarioController implements UsuarioIController {
      */
     @Override
     @PostMapping(path = "/api/auth/login", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> login(@Valid @RequestBody Login dados) {
+    public ResponseEntity<?> login(@Valid @RequestBody LoginPostRequestDto dados) {
         return ResponseEntity.status(HttpStatus.OK).body(usuarioService.login(dados));
     }
 
@@ -72,23 +73,25 @@ public class UsuarioController implements UsuarioIController {
      * Atualiza usuário e, se informada, criptografa a nova senha.
      * @param id identificador do usuário
      * @param dados novos dados do usuário
+     * @param auth identidade autenticada pelo token (só pode alterar a própria conta)
      * @return dados públicos do usuário atualizado e HTTP 200
      */
     @Override
     @PutMapping(path = "/api/usuarios/update/{id}", consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> update(@PathVariable("id") Long id, @Valid @RequestBody AtualizarUsuario dados) {
-        return ResponseEntity.status(HttpStatus.OK).body(usuarioService.update(id, dados));
+    public ResponseEntity<?> update(@PathVariable("id") Long id, @Valid @RequestBody UsuarioPutRequestDto dados, Authentication auth) {
+        return ResponseEntity.status(HttpStatus.OK).body(usuarioService.update(id, dados, auth.getName()));
     }
 
     /**
      * Exclui usuário.
      * @param id identificador do usuário
+     * @param auth identidade autenticada pelo token (só pode excluir a própria conta)
      * @return resposta sem conteúdo e HTTP 204
      */
     @Override
     @DeleteMapping(path = "/api/usuarios/delete/{id}")
-    public ResponseEntity<?> delete(@PathVariable("id") Long id) {
-        usuarioService.delete(id);
+    public ResponseEntity<?> delete(@PathVariable("id") Long id, Authentication auth) {
+        usuarioService.delete(id, auth.getName());
         return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
     }
 }
