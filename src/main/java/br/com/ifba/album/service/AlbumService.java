@@ -7,6 +7,8 @@ import br.com.ifba.album.entity.Album;
 import br.com.ifba.album.repository.AlbumRepository;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,8 +21,8 @@ public class AlbumService implements AlbumIService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<Album> findAll(String q) {
-        return albumRepository.findByNomeContainingIgnoreCase(q == null ? "" : q.trim());
+    public Page<Album> findAll(String q, Pageable pageable) {
+        return albumRepository.findByNomeContainingIgnoreCase(q == null ? "" : q.trim(), pageable);
     }
 
     @Override

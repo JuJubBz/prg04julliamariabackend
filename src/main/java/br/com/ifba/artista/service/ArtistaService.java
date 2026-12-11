@@ -7,13 +7,15 @@ import br.com.ifba.artista.entity.Artista;
 import br.com.ifba.artista.repository.ArtistaRepository;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service @RequiredArgsConstructor @Transactional
 public class ArtistaService implements ArtistaIService {
     private final ArtistaRepository repository;
-    @Override @Transactional(readOnly=true) public List<Artista> findAll(String q) { return repository.findByNomeContainingIgnoreCase(q == null ? "" : q.trim()); }
+    @Override @Transactional(readOnly=true) public Page<Artista> findAll(String q, Pageable pageable) { return repository.findByNomeContainingIgnoreCase(q == null ? "" : q.trim(), pageable); }
     @Override public Artista save(Artista artista) {
         validar(artista);
         artista.setNome(artista.getNome().trim());

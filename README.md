@@ -8,6 +8,7 @@ Backend REST para pesquisar itens musicais, publicar avaliações e votar se uma
 
 - Java 17 e Maven 3.6 ou superior;
 - Spring Boot 3.3.5, Spring Web, Spring Data JPA, Spring Security e Bean Validation;
+- Spring WebFlux, usado só pelo `WebClient` (a API continua rodando sobre o Spring Web);
 - Lombok para gerar os construtores de dependências e os getters/setters dos DTOs;
 - ModelMapper (via `ObjectMapperUtil`) para converter entidades em DTOs e vice-versa;
 - PostgreSQL para execução normal; H2 para testes;
@@ -41,6 +42,7 @@ O código está em `src/main/java/br/com/ifba` e segue o padrão de pacotes do p
 - `infrastructure/entity` e `infrastructure/repository`: entidade e repositório-base de item musical;
 - `infrastructure/mapper`: `ObjectMapperUtil`, que converte entidades e DTOs com o ModelMapper;
 - `infrastructure/exception`: `BusinessException` e especializações, `ApiErrorResponse` e `ApiExceptionHandler`;
+- `infrastructure/client`: `SpringClient`, cliente HTTP da própria API feito com o `WebClient`;
 - `MusicalReviewsApplication.java`: classe principal no pacote raiz, para o Spring localizar os domínios e a infraestrutura.
 
 Cada controller recebe HTTP e delega ao service do próprio domínio; services usam repositories para acessar entidades persistidas. Um controller não chama outro controller. As entidades musicais estendem `ItemMusical` e usam herança JPA `SINGLE_TABLE`; cada tipo tem seu repositório e serviço próprios.
@@ -55,7 +57,7 @@ Nenhum endpoint recebe ou devolve entidades JPA. Cada domínio tem, no pacote `d
 
 Avaliações também têm `VotoPostRequestDto`, e o login usa `LoginPostRequestDto` e `TokenGetResponseDto`. Os nomes dos campos JSON não mudaram em relação à versão anterior.
 
-As conversões usam o `ObjectMapperUtil` (`map` e `mapAll`). Nos domínios de álbum, artista, banda e música, a conversão é feita no controller e o service trabalha com a entidade. Em avaliação, usuário e catálogo, o service devolve o DTO, porque a resposta depende de dados que só ele tem: contagem de votos, autor e item da avaliação, e hash da senha.
+As conversões usam o `ObjectMapperUtil` (`map` e `mapAll`). Nos domínios de álbum, artista, banda e música, a conversão é feita no controller e o service trabalha com a entidade. Em avaliação, usuário e catálogo, o service devolve o DTO, porque a resposta depende de dados que só ele tem: contagem de votos, autor e item da avaliação, e hash da senha. A exceção é o `findAll` paginado de usuário: o service devolve `Page<Usuario>` e o controller converte com `page.map`, já que o DTO de resposta não tem a senha.
 
 ### Exceções
 
@@ -90,6 +92,21 @@ O texto de cada mensagem vem do Bean Validation, no idioma da JVM.
 
 Os métodos dos services que escrevem no banco usam `@Transactional` (na classe ou no método), e as consultas usam `@Transactional(readOnly = true)`. Se algo falhar no meio da operação, a transação inteira é desfeita. Por exemplo, ao excluir uma avaliação, os votos dela só continuam apagados se a avaliação também for. As exceções do projeto estendem `RuntimeException`, então o rollback é automático.
 
+### Paginação
+
+As listagens `findAll` de usuários, álbuns, artistas, bandas e músicas são paginadas com o Spring Data. O controller recebe um `Pageable`, o service devolve um `Page<Entidade>` e o controller converte cada elemento para o DTO de resposta com `page.map(c -> objectMapperUtil.map(c, XGetResponseDto.class))`. Nos repositórios, a busca por nome ganhou uma versão `findByNomeContainingIgnoreCase(String nome, Pageable pageable)`.
+
+Parâmetros aceitos na URL: `page` (começa em 0), `size` (padrão 20) e `sort` (ex.: `sort=nome,desc`). Exemplo: `GET /api/albuns/findall?q=rock&page=0&size=3`. A resposta traz os itens em `content` e os dados da página (`totalElements`, `totalPages`, `size`, `number`, `pageable`...). As listagens de catálogo e de avaliações, e as rotas `findbyname`, continuam devolvendo listas simples.
+
+### Consumo de API com WebClient
+
+O `SpringClient` (`infrastructure/client`) consome a própria API por HTTP. O `WebClient` é montado com o builder e a URL base vem de `api.base-url` no `application.properties` (padrão `http://localhost:8080`, que pode ser trocado pela variável `API_BASE_URL`).
+
+- `listarAlbuns()`: `GET /api/albuns/findall` com `retrieve().bodyToMono(String.class).block()`;
+- `cadastrarUsuario(UsuarioPostRequestDto)`: `POST /api/auth/cadastro` com `body(Mono.just(dto), UsuarioPostRequestDto.class)`.
+
+O `block()` espera a resposta e torna a chamada síncrona. O teste `SpringClientTest` sobe a API numa porta aleatória e usa o `SpringClient` para cadastrar um usuário e buscar a página de álbuns.
+
 ### Relacionamentos
 
 `Usuario` tem várias avaliações e votos. Cada `Avaliacao` pertence a um único autor e referencia um `ItemMusical`. `Album`, `Artista`, `Banda` e `Musica` especializam essa entidade-base, identificadas pela coluna discriminadora `tipo`. `Voto` liga usuário e avaliação; uma restrição única no banco impede duplicidade.
@@ -108,25 +125,25 @@ As respostas de erro usam JSON com `status`, `mensagem` e `timestamp`; erros de 
 | `GET /api/albuns?q=` | Não | Pesquisa itens do tipo álbum (200). |
 | `GET /api/musicas?q=` | Não | Pesquisa itens do tipo música (200). |
 | `POST /api/itens` | Sim | Cria item para compor o catálogo; JSON `{ "tipo", "nome", "artista", "descricao" }` (201). |
-| `GET /albuns/findall?q=` | Não | Lista ou filtra álbuns (200); mantém `/api/albuns` e o alias legado `/albums`. |
+| `GET /albuns/findall?q=&page=&size=&sort=` | Não | Lista ou filtra álbuns, paginado (200); mantém `/api/albuns` e o alias legado `/albums`. |
 | `GET /albuns/findbyid/{id}` | Não | Busca álbum por ID (200/404). |
 | `GET /albuns/findbyname/{nome}` | Não | Pesquisa álbuns pelo nome (200). |
 | `POST /albuns/save` | Sim | Cria álbum com nome, artista e descrição (201/409). |
 | `PUT /albuns/update/{id}` | Sim | Atualiza álbum (200/404/409). |
 | `DELETE /albuns/delete/{id}` | Sim | Exclui álbum (204/404). |
-| `GET /api/artistas/findall` | Não | Lista ou filtra artistas (também mantém `GET /api/artistas?q=`). |
+| `GET /api/artistas/findall?q=&page=&size=&sort=` | Não | Lista ou filtra artistas, paginado (também mantém `GET /api/artistas?q=`). |
 | `POST /api/artistas/save` | Sim | Cadastra artista (201/409). |
 | `PUT /api/artistas/update/{id}` | Sim | Atualiza artista (200/404/409). |
 | `DELETE /api/artistas/delete/{id}` | Sim | Exclui artista (204/404). |
 | `GET /api/artistas/findbyid/{id}` | Não | Busca artista (200/404). |
 | `GET /api/artistas/findbyname/{nome}` | Não | Pesquisa artista por nome (200). |
-| `GET /api/bandas/findall` | Não | Lista ou filtra bandas (também mantém `GET /api/bandas?q=`). |
+| `GET /api/bandas/findall?q=&page=&size=&sort=` | Não | Lista ou filtra bandas, paginado (também mantém `GET /api/bandas?q=`). |
 | `POST /api/bandas/save` | Sim | Cadastra banda (201/409). |
 | `PUT /api/bandas/update/{id}` | Sim | Atualiza banda (200/404/409). |
 | `DELETE /api/bandas/delete/{id}` | Sim | Exclui banda (204/404). |
 | `GET /api/bandas/findbyid/{id}` | Não | Busca banda (200/404). |
 | `GET /api/bandas/findbyname/{nome}` | Não | Pesquisa banda por nome (200). |
-| `GET /api/musicas/findall` | Não | Lista ou filtra músicas (também mantém `GET /api/musicas?q=`). |
+| `GET /api/musicas/findall?q=&page=&size=&sort=` | Não | Lista ou filtra músicas, paginado (também mantém `GET /api/musicas?q=`). |
 | `POST /api/musicas/save` | Sim | Cadastra música (201/409). |
 | `PUT /api/musicas/update/{id}` | Sim | Atualiza música (200/404/409). |
 | `DELETE /api/musicas/delete/{id}` | Sim | Exclui música (204/404). |
@@ -139,7 +156,7 @@ As respostas de erro usam JSON com `status`, `mensagem` e `timestamp`; erros de 
 | `DELETE /api/catalogos/delete/{id}` | Sim | Exclui item agregado (204/404). |
 | `POST /api/auth/cadastro` | Não | Cadastra usuário (201). Rota mantida porque é a rota pública da configuração de segurança. |
 | `POST /api/auth/login` | Não | Autentica usuário e retorna token (200). |
-| `GET /api/usuarios/findall` | Sim | Lista dados públicos sem senha/hash (200). |
+| `GET /api/usuarios/findall?page=&size=&sort=` | Sim | Lista dados públicos sem senha/hash, paginado (200). |
 | `GET /api/usuarios/findbyid/{id}` | Sim | Busca dados públicos por ID (200/404). |
 | `PUT /api/usuarios/update/{id}` | Sim, dono | Atualiza nome/e-mail e, se fornecida, senha criptografada (200/400/404/409); 403 se não for a própria conta. Depois de trocar o e-mail, faça login de novo: o token guarda o e-mail antigo. |
 | `DELETE /api/usuarios/delete/{id}` | Sim, dono | Exclui a própria conta (204/404); 403 para outra conta; 409 se ainda houver avaliações ou votos vinculados. |

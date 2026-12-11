@@ -8,6 +8,7 @@ import br.com.ifba.artista.dto.ArtistaPutRequestDto;
 import br.com.ifba.infrastructure.mapper.ObjectMapperUtil;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -32,13 +33,14 @@ public class ArtistaController implements ArtistaIController {
     /**
      * Lista artistas e aplica o filtro opcional por nome.
      * @param q trecho opcional do nome
-     * @return artistas encontrados e HTTP 200
+     * @param pageable página, tamanho e ordenação (ex.: ?page=0&size=10&sort=nome)
+     * @return página de artistas encontrados e HTTP 200
      */
     @Override
     @GetMapping(path = {"", "/findall"}, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> findAll(@RequestParam(name = "q", required = false) String q) {
+    public ResponseEntity<?> findAll(@RequestParam(name = "q", required = false) String q, Pageable pageable) {
         return ResponseEntity.status(HttpStatus.OK)
-                .body(objectMapperUtil.mapAll(artistaService.findAll(q), ArtistaGetResponseDto.class));
+                .body(artistaService.findAll(q, pageable).map(c -> objectMapperUtil.map(c, ArtistaGetResponseDto.class)));
     }
     /**
      * Cadastra um artista.

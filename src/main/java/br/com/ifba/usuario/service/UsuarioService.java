@@ -14,8 +14,9 @@ import br.com.ifba.usuario.dto.UsuarioPostRequestDto;
 import br.com.ifba.usuario.dto.UsuarioPutRequestDto;
 import br.com.ifba.usuario.entity.Usuario;
 import br.com.ifba.usuario.repository.UsuarioRepository;
-import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -53,8 +54,8 @@ public class UsuarioService implements UsuarioIService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<UsuarioGetResponseDto> findAll() {
-        return objectMapperUtil.mapAll(usuarios.findAll(), UsuarioGetResponseDto.class);
+    public Page<Usuario> findAll(Pageable pageable) {
+        return usuarios.findAll(pageable);
     }
 
     @Override

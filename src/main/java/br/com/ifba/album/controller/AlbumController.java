@@ -8,6 +8,7 @@ import br.com.ifba.album.dto.AlbumPutRequestDto;
 import br.com.ifba.infrastructure.mapper.ObjectMapperUtil;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -29,14 +30,16 @@ public class AlbumController implements AlbumIController {
     private final AlbumIService albumService;
     private final ObjectMapperUtil objectMapperUtil;
 
-    /** Lista todos os álbuns cadastrados.
-     * @return lista de álbuns e HTTP 200
+    /** Lista os álbuns cadastrados, página por página, com filtro opcional por nome.
+     * @param q trecho opcional do nome
+     * @param pageable página, tamanho e ordenação (ex.: ?page=0&size=10&sort=nome)
+     * @return página de álbuns e HTTP 200
      */
     @Override
     @GetMapping(path = {"", "/findall"}, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> findAll(@RequestParam(name = "q", required = false) String q) {
+    public ResponseEntity<?> findAll(@RequestParam(name = "q", required = false) String q, Pageable pageable) {
         return ResponseEntity.status(HttpStatus.OK)
-                .body(objectMapperUtil.mapAll(albumService.findAll(q), AlbumGetResponseDto.class));
+                .body(albumService.findAll(q, pageable).map(c -> objectMapperUtil.map(c, AlbumGetResponseDto.class)));
     }
 
     /** Cadastra um álbum.

@@ -1,11 +1,14 @@
 package br.com.ifba.usuario.controller;
 
+import br.com.ifba.infrastructure.mapper.ObjectMapperUtil;
 import br.com.ifba.usuario.dto.LoginPostRequestDto;
+import br.com.ifba.usuario.dto.UsuarioGetResponseDto;
 import br.com.ifba.usuario.dto.UsuarioPostRequestDto;
 import br.com.ifba.usuario.dto.UsuarioPutRequestDto;
 import br.com.ifba.usuario.service.UsuarioIService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -25,6 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class UsuarioController implements UsuarioIController {
     private final UsuarioIService usuarioService;
+    private final ObjectMapperUtil objectMapperUtil;
 
     /**
      * Cadastra um usuário.
@@ -49,13 +53,15 @@ public class UsuarioController implements UsuarioIController {
     }
 
     /**
-     * Lista os usuários cadastrados.
-     * @return dados públicos dos usuários e HTTP 200
+     * Lista os usuários cadastrados, página por página.
+     * @param pageable página, tamanho e ordenação (ex.: ?page=0&size=10&sort=nome)
+     * @return página com os dados públicos dos usuários e HTTP 200
      */
     @Override
     @GetMapping(path = "/api/usuarios/findall", produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> findAll() {
-        return ResponseEntity.status(HttpStatus.OK).body(usuarioService.findAll());
+    public ResponseEntity<?> findAll(Pageable pageable) {
+        return ResponseEntity.status(HttpStatus.OK)
+                .body(usuarioService.findAll(pageable).map(c -> objectMapperUtil.map(c, UsuarioGetResponseDto.class)));
     }
 
     /**

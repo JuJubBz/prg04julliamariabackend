@@ -8,6 +8,7 @@ import br.com.ifba.banda.dto.BandaPutRequestDto;
 import br.com.ifba.infrastructure.mapper.ObjectMapperUtil;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -32,13 +33,14 @@ public class BandaController implements BandaIController {
     /**
      * Lista bandas e aplica o filtro opcional por nome.
      * @param q trecho opcional do nome
-     * @return bandas encontradas e HTTP 200
+     * @param pageable página, tamanho e ordenação (ex.: ?page=0&size=10&sort=nome)
+     * @return página de bandas encontradas e HTTP 200
      */
     @Override
     @GetMapping(path = {"", "/findall"}, produces = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<?> findAll(@RequestParam(name = "q", required = false) String q) {
+    public ResponseEntity<?> findAll(@RequestParam(name = "q", required = false) String q, Pageable pageable) {
         return ResponseEntity.status(HttpStatus.OK)
-                .body(objectMapperUtil.mapAll(bandaService.findAll(q), BandaGetResponseDto.class));
+                .body(bandaService.findAll(q, pageable).map(c -> objectMapperUtil.map(c, BandaGetResponseDto.class)));
     }
 
     /**

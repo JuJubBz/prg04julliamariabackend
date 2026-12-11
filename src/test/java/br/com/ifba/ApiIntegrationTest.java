@@ -61,7 +61,7 @@ class ApiIntegrationTest {
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.nome").value("Album REST"))
                 .andExpect(jsonPath("$.tipo").value("ALBUM")).andReturn().getResponse().getContentAsString();
         long id=json.readTree(criado).get("id").asLong();
-        mvc.perform(get("/albums/findall")).andExpect(status().isOk()).andExpect(jsonPath("$[0].id").exists());
+        mvc.perform(get("/albums/findall")).andExpect(status().isOk()).andExpect(jsonPath("$.content[0].id").exists());
         mvc.perform(get("/albums/findbyid/"+id)).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(id));
         mvc.perform(get("/albums/findbyname/REST")).andExpect(status().isOk()).andExpect(jsonPath("$[0].nome").value("Album REST"));
         mvc.perform(put("/albums/update/"+id).header("Authorization","Bearer "+token).contentType(MediaType.APPLICATION_JSON)
@@ -181,5 +181,20 @@ class ApiIntegrationTest {
         mvc.perform(get("/bandas/findall")).andExpect(status().isOk());
         mvc.perform(get("/musicas/findall")).andExpect(status().isOk());
         mvc.perform(get("/albuns/findbyid/999999")).andExpect(status().isNotFound()).andExpect(jsonPath("$.mensagem").exists());
+    }
+
+    @Test void findAllRetornaPaginas() throws Exception {
+        // Usuários: página 0 com 1 registro por página, sem expor senha.
+        mvc.perform(get("/api/usuarios/findall").param("page","0").param("size","1").header("Authorization","Bearer "+token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content.length()").value(1))
+                .andExpect(jsonPath("$.size").value(1))
+                .andExpect(jsonPath("$.totalElements").isNumber())
+                .andExpect(jsonPath("$.content[0].senha").doesNotExist());
+        // Álbuns: filtro por nome continua funcionando junto com a paginação.
+        mvc.perform(get("/api/albuns/findall").param("q",itemName).param("size","5"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].nome").value(itemName))
+                .andExpect(jsonPath("$.totalElements").value(1));
     }
 }

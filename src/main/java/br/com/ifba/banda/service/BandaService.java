@@ -7,13 +7,15 @@ import br.com.ifba.banda.entity.Banda;
 import br.com.ifba.banda.repository.BandaRepository;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service @RequiredArgsConstructor @Transactional
 public class BandaService implements BandaIService {
     private final BandaRepository repository;
-    @Override @Transactional(readOnly=true) public List<Banda> findAll(String q) { return repository.findByNomeContainingIgnoreCase(q == null ? "" : q.trim()); }
+    @Override @Transactional(readOnly=true) public Page<Banda> findAll(String q, Pageable pageable) { return repository.findByNomeContainingIgnoreCase(q == null ? "" : q.trim(), pageable); }
     @Override public Banda save(Banda banda) {
         validar(banda);
         banda.setNome(banda.getNome().trim());

@@ -7,13 +7,15 @@ import br.com.ifba.musica.entity.Musica;
 import br.com.ifba.musica.repository.MusicaRepository;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service @RequiredArgsConstructor @Transactional
 public class MusicaService implements MusicaIService {
     private final MusicaRepository repository;
-    @Override @Transactional(readOnly=true) public List<Musica> findAll(String q) { return repository.findByNomeContainingIgnoreCase(q == null ? "" : q.trim()); }
+    @Override @Transactional(readOnly=true) public Page<Musica> findAll(String q, Pageable pageable) { return repository.findByNomeContainingIgnoreCase(q == null ? "" : q.trim(), pageable); }
     @Override public Musica save(Musica musica) {
         validar(musica);
         musica.setNome(musica.getNome().trim());
